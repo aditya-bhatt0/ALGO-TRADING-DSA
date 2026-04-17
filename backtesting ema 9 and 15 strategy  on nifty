@@ -1,0 +1,137 @@
+import yfinance as yf              # import library → tool to fetch market data (no DSA)
+import pandas as pd               # import pandas → DataFrame (array-like structure → DSA: arrays)
+import matplotlib.pyplot as plt   # import plotting → visualize results (no DSA core use)
+
+# =========================
+# 1. FETCH DATA
+# =========================
+data = yf.download("^NSEI", start="2024-01-01", end="2024-02-01", interval="5m")  
+# fetch historical market data → acts like input dataset (DSA: data collection)
+
+data.dropna(inplace=True)  
+# remove missing values → data cleaning (DSA: filtering on array/dataframe)
+
+# =========================
+# 2. EMA CALCULATION
+# =========================
+data['EMA9'] = data['Close'].ewm(span=9).mean()  
+# calculate EMA9 → sliding window computation (DSA: optimized iterative calculation)
+
+data['EMA15'] = data['Close'].ewm(span=15).mean()  
+# calculate EMA15 → similar moving average (DSA: streaming data processing)
+
+# =========================
+# 3. SIGNAL GENERATION
+# =========================
+data['Signal'] = 0  
+# create new column for signals → storing values (DSA: array initialization)
+
+data.loc[(data['EMA9'] > data['EMA15']) & 
+         (data['EMA9'].shift(1) <= data['EMA15'].shift(1)), 'Signal'] = 1  
+# detect crossover → condition checking on arrays (DSA: boolean filtering + comparison)
+
+data.loc[(data['EMA9'] < data['EMA15']) & 
+         (data['EMA9'].shift(1) >= data['EMA15'].shift(1)), 'Signal'] = -1  
+# detect reverse crossover → pattern detection (DSA: conditional logic)
+
+# =========================
+# 4. BACKTEST LOGIC
+# =========================
+position = 0  
+# track current position → state variable (DSA: state management)
+
+entry_price = 0  
+# store entry price → variable storage (DSA: memory usage)
+
+trades = []  
+# list to store trade results → dynamic array (DSA: list)
+
+for i in range(len(data)):  
+# loop through each candle → iteration (DSA: traversal of array)
+
+    signal = data['Signal'].iloc[i]  
+    # get signal value → indexing (DSA: array access O(1))
+
+    price = data['Close'].iloc[i]  
+    # get price → indexing (DSA: array access)
+
+    # ENTRY
+    if signal == 1 and position == 0:  
+        # check entry condition → decision making (DSA: conditional logic)
+        position = 1  
+        # update state → state transition (DSA concept)
+        entry_price = price  
+        # store entry price → assignment (DSA: variable storage)
+
+    # EXIT
+    elif signal == -1 and position == 1:  
+        # check exit condition → conditional logic
+        profit = price - entry_price  
+        # calculate profit → arithmetic operation
+        trades.append(profit)  
+        # store result → list append (DSA: dynamic array insertion)
+        position = 0  
+        # reset state → state management
+
+# =========================
+# 5. RESULTS
+# =========================
+total_trades = len(trades)  
+# count trades → length of list (DSA: size operation)
+
+total_profit = sum(trades)  
+# sum profits → aggregation (DSA: reduce operation)
+
+win_trades = len([t for t in trades if t > 0])  
+# count winning trades → filtering list (DSA: list comprehension)
+
+loss_trades = len([t for t in trades if t <= 0])  
+# count losing trades → filtering (DSA: condition-based selection)
+
+win_rate = (win_trades / total_trades * 100) if total_trades > 0 else 0  
+# calculate accuracy → conditional expression (DSA: safe division)
+
+print("========== BACKTEST RESULT ==========")  
+# print heading → output display
+
+print(f"Total Trades: {total_trades}")  
+# print total trades → output
+
+print(f"Winning Trades: {win_trades}")  
+# print wins → output
+
+print(f"Losing Trades: {loss_trades}")  
+# print losses → output
+
+print(f"Win Rate: {win_rate:.2f}%")  
+# print accuracy → formatted output
+
+print(f"Total Profit (Points): {total_profit:.2f}")  
+# print profit → formatted output
+
+# =========================
+# 6. EQUITY CURVE
+# =========================
+equity = pd.Series(trades).cumsum()  
+# cumulative profit → prefix sum (DSA: cumulative array)
+
+plt.figure()  
+# create graph canvas → visualization setup
+
+plt.plot(equity)  
+# plot equity curve → graph plotting
+
+plt.title("Equity Curve")  
+# set title → labeling
+
+plt.xlabel("Trades")  
+# x-axis label
+
+plt.ylabel("Profit")  
+# y-axis label
+
+plt.grid()  
+# show grid → better readability
+
+plt.show()  
+# display graph → final output
